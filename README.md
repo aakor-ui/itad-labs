@@ -1,6 +1,19 @@
 # ITAD Labs
 
 Сквозной учебный data-проект курса «Информационные технологии анализа данных».
+Исполнители: Пинчук А. И., Коротких А. А., группа ИВТ-241.
+
+## Документы проекта
+
+**Итоговый отчёт по проекту — [docs/final_report.md](docs/final_report.md)** (данные, витрина,
+результат, автоматизация в dbt и Airflow, скриншоты).
+
+- [Project Brief](docs/project_brief.md) — вопрос, единица анализа, метрики и срезы (ЛР № 1).
+- [Отчёт о качестве данных](docs/data_quality_report.md) — правила R1–R5 (ЛР № 3).
+- [Описание витрины](docs/mart.md) — модель, ключ, меры и маппинг полей (ЛР № 4).
+- [Метрики](docs/metrics.md) — определения метрик и проверки (ЛР № 5).
+- [Происхождение данных](docs/lineage.md) — схема, маршрут метрики, влияние изменения (ЛР № 6).
+- [Визуальный анализ](docs/visual_analysis.md) — четыре графика и выводы (ЛР № 7).
 
 ## Контур данных
 
@@ -37,9 +50,33 @@ uv run ruff check .
 docker compose up --build -d
 uv run --env-file .env dbt debug --project-dir dbt --profiles-dir dbt
 uv run --env-file .env dbt build --project-dir dbt --profiles-dir dbt
+uv run --env-file .env dbt docs generate --project-dir dbt --profiles-dir dbt
+uv run --env-file .env dbt docs serve --project-dir dbt --profiles-dir dbt --port 8081
 uv run --env-file .env python scripts/read_raw.py --path "s3://raw/green_tripdata/ingested_on=2026-01-01/green_tripdata_2025-01.parquet"
 docker compose down
 ```
+
+## Автоматизация (ЛР № 8)
+
+Загрузка и сборка разнесены по двум DAG'ам, которые используют одну логическую дату:
+
+- `ingest_raw` — `HttpSensor` проверяет источник и кладёт файл в `s3://raw/owid_energy/ingested_on=<дата>/`;
+- `build_dbt_models` — `ExternalTaskSensor` и `S3KeySensor` ждут готовности этих данных, затем
+  `dbt build` собирает staging, витрину и метрики, а `dbt docs generate` формирует документацию
+  с графом происхождения.
+
+```bash
+# одна логическая дата для обоих дагов
+docker compose exec airflow-scheduler airflow dags unpause ingest_raw
+docker compose exec airflow-scheduler airflow dags trigger ingest_raw -e "2026-10-06T00:00:00+00:00"
+docker compose exec airflow-scheduler airflow dags unpause build_dbt_models
+docker compose exec airflow-scheduler airflow dags trigger build_dbt_models -e "2026-10-06T00:00:00+00:00"
+```
+
+Airflow UI доступен на `http://localhost:8080` (`airflow` / пароль из `.env`), документация dbt —
+на `http://localhost:8081`. Модели dbt материализуются в
+`s3://staging/dbt/owid_energy/source_ingested_on=<дата>/` и
+`s3://mart/dbt/owid_energy/source_ingested_on=<дата>/`.
 
 ## Структура
 

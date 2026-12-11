@@ -8,6 +8,7 @@
 -- OWID (is_aggregate = true), поэтому складывать его со странами нельзя:
 -- шесть континентов в сумме дают строку World (проверяется тестом
 -- assert_continents_sum_equals_world).
+-- Суммы считаются в DECIMAL, чтобы повторная сборка была воспроизводима до сотых.
 
 {% set region_aggregates = [
     'World', 'Europe', 'Asia', 'Africa', 'North America', 'South America', 'Oceania'
@@ -38,11 +39,17 @@ select
     count(distinct year)                                          as n_years,
     count(*)                                                      as n_observations,
     count(ren)                                                    as n_share_values,
-    round(sum(cons), 2)                                           as total_consumption_twh,
-    round(sum(cons) filter (where ren is not null), 2)             as consumption_with_share_twh,
+    round((sum(cons::decimal(18, 3)))::double, 2)                 as total_consumption_twh,
     round(
-        sum(ren * cons) filter (where ren is not null)
-        / nullif(sum(cons) filter (where ren is not null), 0),
+        (sum(cons::decimal(18, 3)) filter (where ren is not null))::double,
+        2
+    )                                                             as consumption_with_share_twh,
+    round(
+        (sum((ren * cons)::decimal(18, 6)) filter (where ren is not null))::double
+        / nullif(
+            (sum(cons::decimal(18, 3)) filter (where ren is not null))::double,
+            0
+        ),
         2
     )                                                             as renewables_share_weighted_pct
 from base

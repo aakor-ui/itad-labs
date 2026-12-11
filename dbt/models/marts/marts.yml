@@ -1,0 +1,88 @@
+version: 2
+
+models:
+  - name: metrics_by_decade
+    description: >
+      Основная группировка ЛР № 5: метрики по десятилетиям. Строка — одно десятилетие.
+      `total_consumption_twh` — суммарное первичное потребление по странам, ТВт·ч;
+      `renewables_share_weighted_pct` — взвешенная по потреблению доля возобновляемой энергии, %;
+      `n_years`, `n_countries`, `n_observations` — размеры групп;
+      `n_share_values` и `consumption_with_share_twh` — знаменатель взвешенной доли;
+      `share_of_total_pct` — результат оконной функции, доля десятилетия в общем объёме.
+    columns:
+      - name: decade
+        description: "Десятилетие наблюдения, 1900–2020."
+        data_tests:
+          - not_null
+          - unique
+      - name: n_years
+        description: "Сколько лет десятилетия покрыто измерениями (5 или 10)."
+        data_tests:
+          - not_null
+      - name: n_observations
+        description: "Число наблюдений «страна × год» в группе."
+        data_tests:
+          - not_null
+      - name: total_consumption_twh
+        description: "Суммарное первичное потребление группы, ТВт·ч."
+      - name: renewables_share_weighted_pct
+        description: "Взвешенная по потреблению доля возобновляемой энергии, %."
+        data_tests:
+          - not_null
+      - name: share_of_total_pct
+        description: "Доля десятилетия в общем объёме потребления, %."
+
+  - name: metrics_by_decade_region
+    description: >
+      Уточняющая группировка ЛР № 5: те же метрики по десятилетиям внутри регионов.
+      Строка — регион за десятилетие. Регионы — готовые строки-агрегаты OWID
+      (`is_aggregate = true`); шесть континентов в сумме дают `World`.
+    columns:
+      - name: region
+        description: "Регион: World, Europe, Asia, Africa, North America, South America, Oceania."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - World
+                  - Europe
+                  - Asia
+                  - Africa
+                  - North America
+                  - South America
+                  - Oceania
+      - name: decade
+        description: "Десятилетие наблюдения."
+        data_tests:
+          - not_null
+      - name: total_consumption_twh
+        description: "Потребление региона за десятилетие, ТВт·ч."
+        data_tests:
+          - not_null
+      - name: renewables_share_weighted_pct
+        description: "Взвешенная доля возобновляемой энергии в регионе, %."
+        data_tests:
+          - not_null
+
+  - name: country_values_by_year
+    description: >
+      Отдельные числовые значения ЛР № 5 для ЛР № 7: по одной строке на страну за год
+      `metrics_year` (по умолчанию 2023). Строка входит в выборку, если есть измерение
+      потребления и заполнено энергопотребление на человека; доля ВИЭ может быть NULL.
+    columns:
+      - name: country
+        description: "Название страны."
+        data_tests:
+          - not_null
+      - name: year
+        description: "Год наблюдения, равен переменной metrics_year."
+        data_tests:
+          - not_null
+      - name: energy_per_capita
+        description: "Потребление энергии на человека, кВт·ч/чел."
+        data_tests:
+          - not_null
+      - name: renewables_share_energy
+        description: "Доля возобновляемой энергии, %; NULL, если в источнике не заполнена."
+

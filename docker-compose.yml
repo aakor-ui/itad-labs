@@ -20,7 +20,8 @@ x-airflow-common: &airflow-common
   volumes:
     - ./airflow/dags:/opt/airflow/dags
     - ./config:/opt/airflow/project/config:ro
-    - ./dbt:/opt/airflow/project/dbt:ro
+    # dbt пишет target/ и logs/ рядом с проектом, поэтому каталог монтируется на запись.
+    - ./dbt:/opt/airflow/project/dbt
     - ./src:/opt/airflow/project/src:ro
     - airflow-logs:/opt/airflow/logs
   user: "${AIRFLOW_UID:-50000}:0"

@@ -1,0 +1,27 @@
+version: 2
+
+sources:
+  - name: raw
+    description: >
+      Слой raw в SeaweedFS. Объект — неизменённый CSV-снимок OWID Energy, загруженный
+      DAG `ingest_raw` (ЛР № 2). Логическая дата загрузки задаётся переменной
+      `source_ingested_on` и входит в путь объекта, поэтому один проект можно запускать
+      на разных снимках без изменения кода моделей.
+    tables:
+      - name: owid_energy
+        description: >
+          OWID Energy: 23 377 строк × 130 полей, годы 1900–2025, 220 стран и 94 агрегата.
+          Одна строка — наблюдение «страна или регион × год».
+        meta:
+          external_location: "s3://raw/owid_energy/ingested_on={{ var('source_ingested_on') }}/owid-energy-data.csv"
+        columns:
+          - name: country
+            description: "Название страны или агрегата (World, регион, группа стран)."
+          - name: year
+            description: "Год наблюдения, 1900–2025."
+          - name: iso_code
+            description: "ISO-код страны; NULL у агрегатов."
+          - name: primary_energy_consumption
+            description: "Первичное потребление энергии, ТВт·ч; NULL означает отсутствие измерения."
+          - name: renewables_share_energy
+            description: "Доля возобновляемой энергии в первичном потреблении, %."

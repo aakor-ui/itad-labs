@@ -1,0 +1,83 @@
+version: 2
+
+models:
+  - name: stg_owid_energy
+    description: >
+      Подготовленные данные ЛР № 3: снимок OWID Energy после критичных правил качества
+      (R1 уникальность ключа, R2 диапазон года, R3 неотрицательное потребление,
+      R5 непустое название страны). Строка — наблюдение «страна или регион × год»;
+      добавлен признак `flag_inconsistent_capita` (правило R4).
+      Материализуется в `s3://staging/dbt/owid_energy/source_ingested_on=<дата>/staging.parquet`.
+    columns:
+      - name: country
+        description: "Страна или агрегат (World, регион, группа стран)."
+        data_tests:
+          - not_null
+      - name: year
+        description: "Год наблюдения, 1900–2025."
+        data_tests:
+          - not_null
+      - name: iso_code
+        description: "ISO-код страны; NULL у агрегатов, по нему вычисляется is_aggregate."
+      - name: primary_energy_consumption
+        description: "Первичное потребление, ТВт·ч; NULL — измерение отсутствует."
+      - name: flag_inconsistent_capita
+        description: "Признак нарушения правила R4: есть energy_per_capita без потребления."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [true, false]
+
+  - name: quarantine_owid_energy
+    description: >
+      Карантин ЛР № 3: строки, не прошедшие хотя бы одно критичное правило.
+      Строка содержит исходные поля, список нарушенных правил и причину отбраковки.
+      В снимке от 2026-10-06 карантин пуст (0 строк), баланс raw = staging + quarantine
+      проверяется тестом `assert_row_balance_raw_to_staging`.
+    columns:
+      - name: quality_rule_ids
+        description: "Перечень правил, которые отправили строку в карантин."
+        data_tests:
+          - not_null
+      - name: quarantine_reason
+        description: "Причина отбраковки строки."
+
+  - name: mart_energy_balance
+    description: >
+      Витрина ЛР № 4 `mart.energy_balance`. Одна строка — наблюдение «страна или регион × год»
+      из снимка raw, прошедшее решения о качестве ЛР № 3. Ключ `(country, year)` уникален.
+      Материализуется в `s3://mart/dbt/owid_energy/source_ingested_on=<дата>/energy_balance.parquet`.
+    columns:
+      - name: country
+        description: "Страна или агрегат."
+        data_tests:
+          - not_null
+      - name: year
+        description: "Год наблюдения, 1900–2025."
+        data_tests:
+          - not_null
+      - name: decade
+        description: "Десятилетие года: (year // 10) * 10, 1900–2020."
+        data_tests:
+          - not_null
+      - name: is_aggregate
+        description: "TRUE, если строка — регион или группа стран (iso_code IS NULL)."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [true, false]
+      - name: has_primary_energy
+        description: "TRUE, если в строке есть измерение потребления."
+        data_tests:
+          - not_null
+      - name: primary_energy_consumption
+        description: "Первичное потребление, ТВт·ч; NULL означает отсутствие измерения."
+      - name: renewables_share_energy
+        description: "Доля возобновляемой энергии, %; заполнена не во всех строках."
+      - name: source_ingested_on
+        description: "Логическая дата загрузки снимка из имени партиции объекта."
+        data_tests:
+          - not_null
+

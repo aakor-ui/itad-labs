@@ -4,6 +4,13 @@ config-version: 2
 
 profile: itad_labs
 
+# Значения по умолчанию для текущего снимка проекта.
+# source_ingested_on — логическая дата загрузки: из неё строятся пути raw и всех слоёв,
+# поэтому DAG передаёт её через --vars вместе с логической датой запуска.
+vars:
+  source_ingested_on: "2026-10-06"
+  metrics_year: 2023
+
 model-paths: ["models"]
 analysis-paths: ["analyses"]
 test-paths: ["tests"]

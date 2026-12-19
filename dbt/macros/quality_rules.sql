@@ -1,26 +1,50 @@
 {#
-  Правила качества ЛР № 3 в виде одного предиката (без правила R1).
+  Правила качества ЛР № 3 в виде повторно используемых фрагментов SQL.
 
-  Предикат возвращает true для строки, которая проходит критичные правила:
-    R2 — год в диапазоне 1900–2025;
-    R3 — первичное потребление неотрицательно (NULL допускается: это отсутствие измерения);
-    R5 — название страны заполнено.
+  R1 — уникальность ключа (country, year): проверяется окном
+       count(*) over (partition by country, year) в моделях stg_owid_energy
+       и quarantine_owid_energy, результат окна — колонка rows_per_key;
+  R2 — год заполнен и попадает в диапазон 1900–2025;
+  R3 — первичное потребление неотрицательно (NULL допускается: это отсутствие измерения);
+  R4 — согласованность energy_per_capita и потребления: не карантин, а признак
+       flag_inconsistent_capita в stg_owid_energy;
+  R5 — название страны заполнено.
 
-  Правило R1 (уникальность ключа `country, year`) проверяется окном `count(*) over (partition by
-  country, year)` прямо в моделях `stg_owid_energy` и `quarantine_owid_energy`: так подсчёт повторов
-  выполняется за один проход по снимку.
-  R4 (согласованность `energy_per_capita` и потребления) не отправляет строку в карантин,
-  а только помечает её флагом `flag_inconsistent_capita`.
-
-  Предикат используется дважды: в `stg_owid_energy` (строки, прошедшие правила) и в
-  `quarantine_owid_energy` (обратный случай), поэтому правило задано в одном месте.
+  Флаги и причины заданы одним набором макросов, поэтому staging и карантин
+  не могут разойтись: оба берут одну и ту же логику.
 #}
 
-{% macro critical_rule_filter() %}
-    coalesce(
-        (year between 1900 and 2025 or year is null)
-        and (primary_energy_consumption >= 0 or primary_energy_consumption is null)
-        and (trim(country) <> '' and country is not null),
-        false
+{% macro quality_flags() %}
+    (rows_per_key > 1)                                                     as violates_r1,
+    (year is null or year not between 1900 and 2025)                       as violates_r2,
+    coalesce(primary_energy_consumption < 0, false)                        as violates_r3,
+    (energy_per_capita is not null and primary_energy_consumption is null) as violates_r4,
+    (country is null or trim(country) = '')                                as violates_r5
+{% endmacro %}
+
+
+{% macro critical_condition() %}
+    (violates_r1 or violates_r2 or violates_r3 or violates_r5)
+{% endmacro %}
+
+
+{% macro quality_rule_ids_expression() %}
+    concat_ws(
+        ', ',
+        case when violates_r1 then 'rule_1_unique_key' end,
+        case when violates_r2 then 'rule_2_year_range' end,
+        case when violates_r3 then 'rule_3_energy_positive' end,
+        case when violates_r5 then 'rule_5_country_not_empty' end
+    )
+{% endmacro %}
+
+
+{% macro quarantine_reason_expression() %}
+    concat_ws(
+        '; ',
+        case when violates_r1 then 'ключ (country, year) повторяется' end,
+        case when violates_r2 then 'год вне диапазона 1900-2025' end,
+        case when violates_r3 then 'отрицательное первичное потребление' end,
+        case when violates_r5 then 'пустое название страны' end
     )
 {% endmacro %}

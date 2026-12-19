@@ -74,9 +74,12 @@
 **Подготовка.** Правила качества ЛР № 3 перенесены в модели dbt `stg_owid_energy` и
 `quarantine_owid_energy`: `R1` уникальность ключа `(country, year)`, `R2` год в 1900–2025,
 `R3` неотрицательное потребление, `R5` непустое название страны — в карантин; `R4` согласованность
-`energy_per_capita` и потребления — флаг `flag_inconsistent_capita`. Общий предикат правил задан
-один раз в макросе [quality_rules.sql](../dbt/macros/quality_rules.sql), поэтому staging и карантин
-не могут разойтись. Результат: `staging` — 23 377 строк, карантин — 0 строк.
+`energy_per_capita` и потребления — флаг `flag_inconsistent_capita`. Логика правил задана один раз
+в макросе [quality_rules.sql](../dbt/macros/quality_rules.sql): и `staging`, и карантин берут одни
+и те же флаги, поэтому разойтись не могут. Карантин формирует `quality_rule_ids` и
+`quarantine_reason` по фактически нарушенным правилам, а не общей строкой. Результат: `staging` —
+23 377 строк, карантин — 0 строк; правила и их результаты — в
+[data_quality_report.md](data_quality_report.md).
 
 **Витрина.** Модель `mart_energy_balance` ([mart_energy_balance.sql](../dbt/models/marts/mart_energy_balance.sql))
 повторяет витрину ЛР № 4: явный `SELECT` 34 полей, вычисленные `decade` (десятилетие),

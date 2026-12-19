@@ -4,7 +4,9 @@
 ) }}
 
 -- Карантин ЛР № 3: строки, не прошедшие хотя бы одно критичное правило (R1, R2, R3, R5).
--- Строка результата — отбракованное наблюдение с указанием правил и причины.
+-- Строка результата — отбракованное наблюдение. Исходные поля сохраняются полностью.
+-- quality_rule_ids перечисляет ТОЛЬКО фактически нарушенные правила в порядке R1, R2, R3, R5
+-- через запятую, quarantine_reason — понятные пояснения через точку с запятой.
 -- В снимке OWID Energy от 2026-10-06 таких строк нет: модель пустая, а баланс
 -- raw = staging + quarantine сохраняется (тест assert_row_balance_raw_to_staging).
 
@@ -15,13 +17,20 @@ with source_data as (
         count(*) over (partition by country, year) as rows_per_key
     from {{ source('raw', 'owid_energy') }}
 
+),
+
+marked as (
+
+    select
+        *,
+        {{ quality_flags() }}
+    from source_data
+
 )
 
 select
-    * exclude (rows_per_key),
-    'R1_unique_key, R2_year_range, R3_energy_positive, R5_country_not_empty' as quality_rule_ids,
-    'Нарушено хотя бы одно критичное правило: год вне 1900–2025, отрицательное потребление, '
-        || 'пустое название страны или неуникальный ключ (country, year)' as quarantine_reason
-from source_data
-where rows_per_key > 1
-   or not {{ critical_rule_filter() }}
+    * exclude (rows_per_key, violates_r1, violates_r2, violates_r3, violates_r4, violates_r5),
+    {{ quality_rule_ids_expression() }} as quality_rule_ids,
+    {{ quarantine_reason_expression() }} as quarantine_reason
+from marked
+where {{ critical_condition() }}
